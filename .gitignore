@@ -1,0 +1,49 @@
+# ------------------------------------
+# Kotlin/Android Specific Exclusions
+# ------------------------------------
+
+# Gradle
+.gradle/
+build/
+**/*.iml
+local.properties
+.DS_Store
+
+# Android Studio / IntelliJ IDEA
+.idea/
+captures/
+external_build_artifacts/
+.navigation/
+
+# A common pattern is to also ignore files created by running unit tests,
+# integration tests, and test coverage tools (if not in build/)
+coverage/
+jacoco/
+
+# Keystore files (for signing releases) - IMPORTANT to NOT commit
+# This should be in a separate, secure location, not in the repository.
+*.keystore
+*.jks
+
+# ------------------------------------
+# General Programming Exclusions
+# ------------------------------------
+
+# Compiled class files
+*.class
+
+# Log files
+*.log
+
+# Backup files
+*~
+\#*
+.bak
+*.orig
+*.swp
+
+# macOS specific files
+.DS_Store
+
+# Windows specific files
+Thumbs.db
