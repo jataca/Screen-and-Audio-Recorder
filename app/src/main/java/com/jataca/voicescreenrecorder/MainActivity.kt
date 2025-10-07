@@ -24,10 +24,16 @@ import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.dp
+import com.jataca.voicescreenrecorder.ui.ScreenAudioSource
+import com.jataca.voicescreenrecorder.ui.ScreenRecordingOptionsScreen
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -44,12 +50,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        // Check permissions on startup
         hasPermissions = checkPermissions()
-
-
         enableEdgeToEdge()
+        showMain()
+    }
+
+    private fun showMain() {
         setContent {
             VoiceScreenRecorderTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
@@ -107,20 +113,10 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier.padding(innerPadding),
                         onSave = { file ->
                             val success = saveRecordingFile(this@MainActivity, file)
-                            if (success) {
-                                // Show success message and go back
-                                showSaveSuccessAndReturn()
-                            } else {
-                                // Show error message
-                                showSaveErrorAndReturn()
-                            }
+                            if (success) showSaveSuccessAndReturn() else showSaveErrorAndReturn()
                         },
-                        onDelete = {
-                            recreateMainScreen()
-                        },
-                        onBack = {
-                            recreateMainScreen()
-                        }
+                        onDelete = { recreateMainScreen() },
+                        onBack = { recreateMainScreen() }
                     )
                 }
             }
@@ -128,24 +124,49 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun navigateToScreenRecording() {
-        // TODO: Navigate to screen recording options screen
-    }
-
-    private fun recreateMainScreen() {
+        // Intermediate options screen
         setContent {
             VoiceScreenRecorderTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    RecorderScreen(
+                    ScreenRecordingOptionsScreen(
                         modifier = Modifier.padding(innerPadding),
-                        hasPermissions = hasPermissions,
-                        onRequestPermissions = { requestPermissions() },
-                        onAudioRecordingClick = { navigateToAudioRecording() },
-                        onScreenRecordingClick = { navigateToScreenRecording() }
+                        onBack = { recreateMainScreen() },
+                        onStart = { audioSource ->
+                            // Placeholder: proceed to actual screen recording flow
+                            startScreenRecordingFlow(audioSource)
+                        }
                     )
                 }
             }
         }
     }
+
+    private fun startScreenRecordingFlow(audioSource: ScreenAudioSource) {
+        // Placeholder UI until implementation of MediaProjection + recording service
+        setContent {
+            VoiceScreenRecorderTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    Surface(
+                        modifier = Modifier
+                            .padding(innerPadding)
+                            .fillMaxSize()
+                    ) {
+                        Text(
+                            text = "Starting screen recording with audio: $audioSource\n(TODO: Implement MediaProjection flow)",
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.padding(24.dp)
+                        )
+                    }
+                }
+            }
+        }
+        // Future steps:
+        // 1. Request MediaProjection via startActivityForResult(MediaProjectionManager.createScreenCaptureIntent()).
+        // 2. Configure audio: NONE -> no audio; MICROPHONE -> include mic via AudioRecord; INTERNAL -> AudioPlaybackCaptureConfig (API 29+).
+        // 3. Use MediaCodec + VirtualDisplay or MediaRecorder for combined capture.
+    }
+
+    private fun recreateMainScreen() = showMain()
 
     private fun saveRecordingFile(context: Context, tempFile: File): Boolean {
         return try {
