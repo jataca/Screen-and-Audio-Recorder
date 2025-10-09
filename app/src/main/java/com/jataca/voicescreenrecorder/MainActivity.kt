@@ -1,6 +1,7 @@
 package com.jataca.voicescreenrecorder
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -22,6 +23,7 @@ import com.jataca.voicescreenrecorder.ui.theme.VoiceScreenRecorderTheme
 import java.io.File
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.material3.MaterialTheme
@@ -38,10 +40,40 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import com.jataca.voicescreenrecorder.screen.ScreenRecordingService
+import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 
 class MainActivity : ComponentActivity() {
     private var hasPermissions by mutableStateOf(false)
+    private var selectedAudioSource: ScreenAudioSource = ScreenAudioSource.NONE
 
+    // Move this to class level - register before onCreate
+    private val screenCaptureLauncher = registerForActivityResult(
+        StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            Log.d("MainActivity", "Screen capture permission granted")
+            ScreenRecordingService.start(
+                this,
+                result.resultCode,
+                result.data!!,
+                selectedAudioSource
+            )
+            Toast.makeText(this, "Screen recording started", Toast.LENGTH_SHORT).show()
+            showMain()
+        } else {
+            Log.d("MainActivity", "Screen capture permission denied")
+            Toast.makeText(this, "Screen recording cancelled", Toast.LENGTH_SHORT).show()
+            showMain()
+        }
+    }
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
@@ -50,9 +82,25 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         hasPermissions = checkPermissions()
         enableEdgeToEdge()
         showMain()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hasPermissions = checkPermissions()
+
+        if (isServiceRunning()) {
+            Toast.makeText(this, "Screen recording active - check notification panel", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun isServiceRunning(): Boolean {
+        val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Integer.MAX_VALUE)
+            .any { it.service.className == ScreenRecordingService::class.java.name }
     }
 
     private fun showMain() {
@@ -141,29 +189,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Called from your ScreenRecordingOptionsScreen onStart callback
     private fun startScreenRecordingFlow(audioSource: ScreenAudioSource) {
-        // Placeholder UI until implementation of MediaProjection + recording service
-        setContent {
-            VoiceScreenRecorderTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Surface(
-                        modifier = Modifier
-                            .padding(innerPadding)
-                            .fillMaxSize()
-                    ) {
-                        Text(
-                            text = "Starting screen recording with audio: $audioSource\n(TODO: Implement MediaProjection flow)",
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(24.dp)
-                        )
-                    }
-                }
-            }
+        if (audioSource != ScreenAudioSource.NONE) {
+            // Placeholder for other audio sources not yet implemented
+            Toast.makeText(this, "Only No Audio implemented yet", Toast.LENGTH_SHORT).show()
+            return
         }
-        // Future steps:
-        // 1. Request MediaProjection via startActivityForResult(MediaProjectionManager.createScreenCaptureIntent()).
-        // 2. Configure audio: NONE -> no audio; MICROPHONE -> include mic via AudioRecord; INTERNAL -> AudioPlaybackCaptureConfig (API 29+).
-        // 3. Use MediaCodec + VirtualDisplay or MediaRecorder for combined capture.
+        launchScreenCapture(audioSource)
+    }
+
+    private fun launchScreenCapture(audioSource: ScreenAudioSource) {
+        selectedAudioSource = audioSource
+        val mgr = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        screenCaptureLauncher.launch(mgr.createScreenCaptureIntent())
     }
 
     private fun recreateMainScreen() = showMain()
