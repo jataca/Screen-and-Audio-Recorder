@@ -23,17 +23,12 @@ import com.jataca.voicescreenrecorder.ui.theme.VoiceScreenRecorderTheme
 import java.io.File
 import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.os.Environment
 import android.provider.MediaStore
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.dp
 import com.jataca.voicescreenrecorder.ui.ScreenAudioSource
 import com.jataca.voicescreenrecorder.ui.ScreenRecordingOptionsScreen
 import java.io.FileInputStream
@@ -41,14 +36,12 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
-import android.os.Build
-import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import com.jataca.voicescreenrecorder.screen.ScreenRecordingService
-import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
+import com.jataca.voicescreenrecorder.ui.ScreenRecordingResultBus
+import com.jataca.voicescreenrecorder.ui.ScreenRecordingReviewScreen
 
 class MainActivity : ComponentActivity() {
     private var hasPermissions by mutableStateOf(false)
@@ -85,6 +78,10 @@ class MainActivity : ComponentActivity() {
 
         hasPermissions = checkPermissions()
         enableEdgeToEdge()
+
+        // Add this line to observe screen recording results
+        observeScreenRecordingResults()
+
         showMain()
     }
 
@@ -304,5 +301,42 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    // In your MainActivity or wherever you handle navigation
+    private fun observeScreenRecordingResults() {
+        ScreenRecordingResultBus.latestFile.observe(this) { filePath ->
+            if (filePath != null) {
+                // Navigate to ScreenRecordingReviewScreen
+                // Example using your navigation system:
+                navigateToScreenRecordingReview(filePath)
+
+                // Clear the value to prevent re-navigation
+                ScreenRecordingResultBus.latestFile.value = null
+            }
+        }
+    }
+
+    private fun navigateToScreenRecordingReview(filePath: String) {
+        setContent {
+            VoiceScreenRecorderTheme {
+                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                    ScreenRecordingReviewScreen(
+                        filePath = filePath,
+                        onSaved = {
+                            Toast.makeText(this@MainActivity, "Screen recording saved!", Toast.LENGTH_SHORT).show()
+                            showMain()
+                        },
+                        onDeleted = {
+                            Toast.makeText(this@MainActivity, "Recording deleted", Toast.LENGTH_SHORT).show()
+                            showMain()
+                        },
+                        onBack = { showMain() },
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                }
+            }
+        }
+    }
+
 
 }

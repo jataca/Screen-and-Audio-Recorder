@@ -37,6 +37,16 @@
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
 
+        <receiver
+            android:name=".ui.ScreenRecordingReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.jataca.voicescreenrecorder.SCREEN_RECORDING_DONE"/>
+            </intent-filter>
+        </receiver>
+
+
     </application>
 
 

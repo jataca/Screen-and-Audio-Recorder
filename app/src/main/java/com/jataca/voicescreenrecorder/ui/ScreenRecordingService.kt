@@ -22,7 +22,11 @@ import java.util.*
 import android.provider.Settings
 import android.util.Log
 
+private const val ACTION_BROADCAST_DONE = "com.jataca.voicescreenrecorder.SCREEN_RECORDING_DONE"
+private const val EXTRA_FILE_PATH = "file_path"
+
 class ScreenRecordingService : Service() {
+
 
     companion object {
         private const val CHANNEL_ID = "screen_record_channel"
@@ -180,14 +184,21 @@ class ScreenRecordingService : Service() {
             if (isPaused && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) mediaRecorder?.resume()
             mediaRecorder?.stop()
         }
+        val finishedFile = outputFile
         cleanupRecorder()
-        if (save && outputFile?.exists() == true && outputFile!!.length() > 0L) {
-            persistToMediaStore(outputFile!!)
+        if (finishedFile != null && finishedFile.exists() && finishedFile.length() > 0L) {
+            // Make the intent explicit by setting the component class
+            val intent = Intent(ACTION_BROADCAST_DONE).apply {
+                putExtra(EXTRA_FILE_PATH, finishedFile.absolutePath)
+                setClass(this@ScreenRecordingService, com.jataca.voicescreenrecorder.ui.ScreenRecordingReceiver::class.java)
+            }
+            sendBroadcast(intent)
         } else {
-            outputFile?.delete()
+            finishedFile?.delete()
         }
         outputFile = null
     }
+
 
     private fun persistToMediaStore(src: File) {
         try {
