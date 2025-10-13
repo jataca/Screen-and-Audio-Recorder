@@ -53,9 +53,6 @@ class ScreenRecordingService : Service() {
     private var projectionCallbackRegistered = false
     private var outputFile: File? = null
     private var isPaused = false
-    private var overlayView: View? = null
-    private val windowManager by lazy { getSystemService(WINDOW_SERVICE) as WindowManager }
-    private var startedSuccessfully = false
     private var audioSource: ScreenAudioSource = ScreenAudioSource.NONE
 
     override fun onBind(intent: Intent?) = null
@@ -88,7 +85,6 @@ class ScreenRecordingService : Service() {
             mediaProjection = mgr.getMediaProjection(code, data!!)
             registerProjectionCallbackIfNeeded()
             startRecorder()
-            if (startedSuccessfully) showOverlayIfAllowed()
         }
 
         Log.d("ScreenRecordingService", "=== onStartCommand END ===")
@@ -155,12 +151,10 @@ class ScreenRecordingService : Service() {
             )
 
             mediaRecorder?.start()
-            startedSuccessfully = true
             Log.d("ScreenRecordingService", "Recording started")
             updateNotification()
         } catch (e: Exception) {
             Log.e("ScreenRecordingService", "Failed to start recorder", e)
-            startedSuccessfully = false
             cleanupRecorder()
             stopSelf()
         }
@@ -193,7 +187,6 @@ class ScreenRecordingService : Service() {
             outputFile?.delete()
         }
         outputFile = null
-        startedSuccessfully = false
     }
 
     private fun persistToMediaStore(src: File) {
@@ -221,7 +214,6 @@ class ScreenRecordingService : Service() {
 
 
     override fun onDestroy() {
-        removeOverlay()
         stopRecording(true)
         mediaProjection?.stop()
         super.onDestroy()
@@ -294,62 +286,4 @@ class ScreenRecordingService : Service() {
     private fun hasOverlayPermission(): Boolean =
         Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
 
-    private fun showOverlayIfAllowed() {
-        if (!hasOverlayPermission()) {
-            Log.d("ScreenRecordingService", "Overlay permission missing")
-            return
-        }
-        if (overlayView != null) return
-        try {
-            Log.d("ScreenRecordingService", "Showing overlay controls")
-            val lp = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                if (Build.VERSION.SDK_INT >= 26)
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                else
-                    WindowManager.LayoutParams.TYPE_PHONE,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = 120
-                y = 200
-            }
-            val root = LayoutInflater.from(this).inflate(R.layout.overlay_controls, null)
-            val pauseBtn = root.findViewById<ImageButton>(R.id.btnPauseResume)
-            val stopBtn = root.findViewById<ImageButton>(R.id.btnStop)
-
-            fun refresh() {
-                pauseBtn.setImageResource(
-                    if (isPaused) android.R.drawable.ic_media_play
-                    else android.R.drawable.ic_media_pause
-                )
-            }
-            pauseBtn.setOnClickListener {
-                if (isPaused) resumeRecording() else pauseRecording()
-                refresh()
-                updateNotification()
-            }
-            stopBtn.setOnClickListener {
-                stopRecording(true)
-                removeOverlay()
-                stopSelf()
-            }
-            refresh()
-            windowManager.addView(root, lp)
-            overlayView = root
-        } catch (e: Exception) {
-            Log.e("ScreenRecordingService", "Failed to show overlay", e)
-        }
-    }
-
-
-    private fun removeOverlay() {
-        overlayView?.let {
-            runCatching { windowManager.removeView(it) }
-            overlayView = null
-        }
-    }
 }
