@@ -188,11 +188,6 @@ class MainActivity : ComponentActivity() {
 
     // Called from your ScreenRecordingOptionsScreen onStart callback
     private fun startScreenRecordingFlow(audioSource: ScreenAudioSource) {
-        if (audioSource != ScreenAudioSource.NONE) {
-            // Placeholder for other audio sources not yet implemented
-            Toast.makeText(this, "Only No Audio implemented yet", Toast.LENGTH_SHORT).show()
-            return
-        }
         launchScreenCapture(audioSource)
     }
 

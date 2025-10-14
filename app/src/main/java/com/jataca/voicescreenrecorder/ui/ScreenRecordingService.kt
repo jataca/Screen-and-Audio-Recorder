@@ -107,6 +107,7 @@ class ScreenRecordingService : Service() {
             projectionCallbackRegistered = true
         }
     }
+
     private fun startRecorder() {
         Log.d("ScreenRecordingService", "Starting recorder")
         val metrics = resources.displayMetrics
@@ -123,17 +124,35 @@ class ScreenRecordingService : Service() {
 
         try {
             mediaRecorder = MediaRecorder().apply {
-                // Optional audio (only MIC here; internal audio needs playback capture path)
-                if (audioSource == ScreenAudioSource.MICROPHONE) {
-                    setAudioSource(MediaRecorder.AudioSource.MIC)
+                // Configure audio source based on selection
+                when (audioSource) {
+                    ScreenAudioSource.MICROPHONE -> {
+                        setAudioSource(MediaRecorder.AudioSource.MIC)
+                    }
+                    ScreenAudioSource.INTERNAL -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            // Use UNPROCESSED for internal audio capture
+                            setAudioSource(MediaRecorder.AudioSource.UNPROCESSED)
+                        } else {
+                            // Fallback to MIC for older versions
+                            setAudioSource(MediaRecorder.AudioSource.MIC)
+                        }
+                    }
+                    ScreenAudioSource.NONE -> {
+                        // No audio source configured
+                    }
                 }
+
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                if (audioSource == ScreenAudioSource.MICROPHONE) {
+
+                // Configure audio encoder only if audio source is set
+                if (audioSource != ScreenAudioSource.NONE) {
                     setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                     setAudioEncodingBitRate(128_000)
                     setAudioSamplingRate(44_100)
                 }
+
                 setOutputFile(outputFile!!.absolutePath)
                 setVideoEncoder(MediaRecorder.VideoEncoder.H264)
                 setVideoSize(width, height)
@@ -155,7 +174,7 @@ class ScreenRecordingService : Service() {
             )
 
             mediaRecorder?.start()
-            Log.d("ScreenRecordingService", "Recording started")
+            Log.d("ScreenRecordingService", "Recording started with audio source: $audioSource")
             updateNotification()
         } catch (e: Exception) {
             Log.e("ScreenRecordingService", "Failed to start recorder", e)
@@ -163,6 +182,7 @@ class ScreenRecordingService : Service() {
             stopSelf()
         }
     }
+
 
     private fun pauseRecording() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && !isPaused) {
